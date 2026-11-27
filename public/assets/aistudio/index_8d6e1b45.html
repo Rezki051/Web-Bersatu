@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#023976">
+<meta name="description" content="Portal Early Warning System kerukunan umat beragama Kalimantan Utara: lapor dini, pantau status, dan akses media moderasi beragama.">
+<title>BERSATU – Portal EWS Kerukunan Umat Beragama Kaltara</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<?!= include('css'); ?>
+</head>
+<body>
+<a class="skip" href="#main">Lewati ke konten</a>
+
+<!-- Sprite ikon. Logo resmi BERSATU kini dipasang lewat CSS (variabel --logo, class .lg). -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
+ <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></symbol>
+ <symbol id="i-siren" viewBox="0 0 24 24"><path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z"/><path d="M12 7v6M12 16h.01"/></symbol>
+ <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
+ <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+ <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 1 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></symbol>
+ <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10H3z"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+ <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></symbol>
+ <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+ <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+ <symbol id="i-out" viewBox="0 0 24 24"><path d="M9 4H4v16h5M16 8l4 4-4 4M20 12H9"/></symbol>
+ <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+ <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></symbol>
+ <symbol id="i-media" viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M10 9l5 3-5 3z"/></symbol>
+ <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></symbol>
+ <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+ <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+ <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+ <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
+</svg>
+
+<!-- ===================== AREA PUBLIK ===================== -->
+<div id="pub">
+ <header class="ph"><div class="wrap">
+  <button class="brand" data-go="beranda" aria-label="BERSATU – ke beranda"><span class="lg" aria-hidden="true"></span><span>BERSATU<small>Bersama Saling Jaga Toleransi Umat</small></span></button>
+  <nav class="nav" id="pnav" aria-label="Navigasi utama">
+   <button data-go="beranda">Beranda</button><button data-go="tentang">Tentang</button><button data-go="media">Media</button><button data-go="status">Cek Status</button><button data-go="kontak">Kontak</button>
+   <button class="btn gold sm" data-go="lapor">Lapor Sekarang</button><button class="btn out sm" data-go="masuk">Masuk</button>
+  </nav>
+  <button class="ib burger" id="burger" aria-label="Buka menu" aria-expanded="false"><svg class="ic"><use href="#i-menu"/></svg></button>
+ </div></header>
+
+ <main id="main">
+  <!-- Beranda -->
+  <section data-page="beranda">
+   <div class="hero"><div class="wrap">
+    <div class="copy">
+     <span class="eyebrow">Early Warning System · Kalimantan Utara</span>
+     <h1>BERSATU.<br>BERSAMA SALING JAGA TOLERANSI UMAT.</h1>
+     <p class="lead">Strategi Penguatan Early Warning System (EWS) Melalui Promosi Kerukunan Umat Beragama Berbasis Digital Pada Kanwil Kaltara. "Merajut Harmoni, Menjaga Kedamaian di Beranda Batas NKRI Melalui Portal EWS"</p>
+     <div class="row"><button class="btn gold" data-go="lapor">Lapor Sekarang</button><button class="btn out" data-go="tentang">Pelajari Lebih Lanjut</button></div>
+    </div>
+    <aside class="levels" aria-label="Tiga tingkat status EWS"><h2>Tiga tingkat peringatan</h2><ul>
+     <li class="g"><b>Aman</b><span>Situasi kondusif; riak kecil sudah selesai di tingkat RT atau kelurahan.</span></li>
+     <li class="y"><b>Waspada</b><span>Ada gesekan yang perlu mediasi Kemenag atau FKUB.</span></li>
+     <li class="r"><b>Darurat</b><span>Potensi konflik terbuka; perlu kehadiran pimpinan daerah dan kepolisian.</span></li>
+    </ul></aside>
+       </div></div>
+
+   <div class="wrap"><div class="card quick">
+    <h3>Sudah pernah melapor?</h3>
+    <form id="quickForm" novalidate>
+     <div class="fld"><label for="qid">ID laporan</label><input id="qid" autocomplete="off" placeholder="BST-TRK-2611-XXXXXX"></div>
+     <div class="fld"><label for="qtk">Kode pelacakan</label><input id="qtk" autocomplete="off"></div>
+     <div class="fld"><button class="btn navy" type="submit">Cek status</button></div>
+    </form>
+    <p class="sm muted">Wilayah cakupan: Tarakan, Bulungan, Malinau, Nunukan, dan Tana Tidung.</p>
+   </div></div>
+
+   <div class="sec"><div class="wrap">
+    <h2>Cara BERSATU bekerja</h2>
+    <div class="grid g3 feat">
+     <div class="card"><span class="num">01</span><svg class="ic"><use href="#i-shield"/></svg><h3>Lapor dini</h3><p class="muted">Sampaikan potensi gangguan kerukunan dengan cepat dan aman, sebelum membesar.</p></div>
+     <div class="card"><span class="num">02</span><svg class="ic"><use href="#i-eye"/></svg><h3>Dipantau petugas</h3><p class="muted">Setiap laporan ditindaklanjuti petugas sesuai kewenangannya.</p></div>
+     <div class="card"><span class="num">03</span><svg class="ic"><use href="#i-media"/></svg><h3>Media moderasi</h3><p class="muted">Video, podcast, infografis, dan artikel tentang hidup rukun.</p></div>
+    </div>
+   </div></div>
+
+   <div class="sec"><div class="wrap">
+    <h2>Kerukunan dan keindahan yang kita jaga bersama</h2>
+    <div class="gal">
+<figure class="fig a"><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Masjid_Istiqlal_-_Panoramio.jpg?width=1400" alt="Masjid Istiqlal, Jakarta" loading="lazy" onerror="this.parentNode.classList.add('nofoto');this.remove()"><figcaption><b>Masjid Istiqlal, Jakarta</b><small>Berhadapan dengan Katedral, dirancang arsitek Kristen</small></figcaption></figure>
+<figure class="fig b"><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Jakarta_Cathedral_Afternoon.JPG?width=1200" alt="Katedral Jakarta" loading="lazy" onerror="this.parentNode.classList.add('nofoto');this.remove()"><figcaption><b>Katedral Jakarta</b><small>Tetangga seberang jalan Masjid Istiqlal</small></figcaption></figure>
+<figure class="fig b"><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Kuta_Bali_Indonesia_Masjid-Agung-Ibnu-Batutah-01.jpg?width=1200" alt="Masjid Agung Ibnu Batutah" loading="lazy" onerror="this.parentNode.classList.add('nofoto');this.remove()"><figcaption><b>Masjid Agung Ibnu Batutah</b><small>Puja Mandala, Nusa Dua</small></figcaption></figure>
+<figure class="fig b"><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Kuta_Bali_Indonesia_Vihara-Buddha-Guna-01.jpg?width=1200" alt="Vihara Buddha Guna" loading="lazy" onerror="this.parentNode.classList.add('nofoto');this.remove()"><figcaption><b>Vihara Buddha Guna</b><small>Satu kompleks dengan masjid, gereja, dan pura</small></figcaption></figure>
+<figure class="fig b"><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Pantai_Amal.JPG?width=1200" alt="Pantai Amal, Tarakan" loading="lazy" onerror="this.parentNode.classList.add('nofoto');this.remove()"><figcaption><b>Pantai Amal, Tarakan</b><small>Pemandangan Kalimantan Utara</small></figcaption></figure>
+<figure class="fig b"><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Masjid_Agung_Tarakan.jpg?width=1200" alt="Masjid Agung Tarakan" loading="lazy" onerror="this.parentNode.classList.add('nofoto');this.remove()"><figcaption><b>Masjid Agung Tarakan</b><small>Rumah ibadah di Kota Tarakan</small></figcaption></figure>
+<figure class="fig b"><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Malinau_Kampung_Setulang-5540.jpg?width=1200" alt="Kampung Setulang, Malinau" loading="lazy" onerror="this.parentNode.classList.add('nofoto');this.remove()"><figcaption><b>Kampung Setulang, Malinau</b><small>Budaya Dayak yang terus dirawat</small></figcaption></figure>
+     <div class="mod"><h3>Moderasi beragama</h3><p>Beragama dengan teguh tanpa merendahkan yang lain. Empat cirinya: komitmen kebangsaan, toleransi, menolak kekerasan, dan menghargai budaya lokal.</p><button class="btn navy sm" data-go="tentang">Pelajari lebih lanjut</button></div>
+    </div>
+   </div></div>
+
+   <div class="sec alt"><div class="wrap">
+    <h2>Wilayah cakupan</h2>
+    <div class="grid" id="wilCards"></div>
+   </div></div>
+
+   <div class="sec"><div class="wrap"><div class="note">
+    <div class="anyam" aria-hidden="true"></div>
+    <p>Kerukunan dijaga dari hal-hal kecil: saling menyapa, saling menghormati, dan saling mengabari bila ada yang mengganjal.</p>
+    <small>BERSATU hadir agar kabar itu sampai lebih cepat kepada yang berwenang.</small>
+   </div></div></div>
+
+   <div class="sec" style="padding-top:0"><div class="wrap"><div class="cta">
+    <h2>Bersama menjaga kerukunan, mulai dari satu laporan.</h2><p>Cepat, aman, dan statusnya dapat Anda pantau.</p>
+    <button class="btn gold" data-go="lapor">Lapor Sekarang</button>
+   </div></div></div>
+
+   <div class="sec alt"><div class="wrap"><h2>Media Hub</h2><div class="grid g3" id="mediaHome"><div class="sk b"></div></div></div></div>
+  </section>
+
+  <!-- Tentang & Cara Melapor -->
+  <section data-page="tentang"><div class="sec"><div class="wrap prose">
+   <h1>Tentang BERSATU</h1>
+   <div class="anyam" style="width:110px;border-radius:6px;margin-bottom:24px" aria-hidden="true"></div>
+   <p>BERSATU (Bersama Saling Jaga Toleransi Umat) adalah portal Early Warning System kerukunan umat beragama di Kalimantan Utara. BERSATU bersikap netral, tidak memihak agama, suku, atau kelompok mana pun, dan membantu petugas mendeteksi serta menindaklanjuti potensi gangguan sejak dini.</p>
+   <div class="grid g3 vals">
+    <div class="card"><h3>Netral</h3><p>Tidak memihak agama, suku, atau kelompok mana pun.</p></div>
+    <div class="card"><h3>Terjaga privasinya</h3><p>Identitas pelapor hanya dilihat petugas berwenang.</p></div>
+    <div class="card"><h3>Ditindaklanjuti</h3><p>Setiap laporan diverifikasi dan dipantau statusnya.</p></div>
+   </div>
+   <h2 id="cara">Cara melapor</h2>
+   <ol><li>Pilih <b>Lapor Sekarang</b> dan isi informasi kejadian secara faktual.</li><li>Tentukan wilayah dan lokasi kejadian.</li><li>Lampirkan foto atau dokumen bila ada (JPG, PNG, PDF; maks. 5 file, 10 MB per file).</li><li>Periksa ringkasan, setujui penggunaan data, lalu kirim.</li><li>Simpan <b>ID laporan</b> dan <b>kode pelacakan</b> untuk memeriksa status.</li></ol>
+   <h2>Privasi</h2>
+   <p>Identitas dan kontak pelapor hanya dilihat petugas berwenang untuk verifikasi dan tidak ditampilkan di area publik. Lampiran disimpan secara privat.</p>
+   <button class="btn gold" data-go="lapor">Lapor Sekarang</button>
+  </div></div></section>
+
+  <!-- Lapor -->
+  <section data-page="lapor"><div class="sec pg"><div class="wrap" style="max-width:820px">
+   <div class="pagehead"><h1>Lapor Dini</h1><p>Ceritakan apa yang terjadi dengan tenang dan apa adanya. Petugas akan memeriksanya.</p></div><div id="pubForm"></div>
+  </div></div></section>
+
+  <!-- Cek status -->
+  <section data-page="status"><div class="sec pg"><div class="wrap" style="max-width:620px">
+   <div class="pagehead"><h1>Cek Status Laporan</h1><p>Masukkan ID dan kode pelacakan yang Anda terima saat melapor.</p></div>
+   <div class="card"><form id="statusForm" novalidate>
+    <div class="fld"><label for="sid">ID laporan</label><input id="sid" autocomplete="off" placeholder="BST-TRK-2611-XXXXXX"></div>
+    <div class="fld"><label for="stk">Kode pelacakan</label><input id="stk" autocomplete="off"><small>Kode diberikan saat laporan berhasil dikirim.</small></div>
+    <button class="btn navy" type="submit">Cek Status</button>
+   </form></div>
+   <div id="statusOut" aria-live="polite" style="margin-top:20px"></div>
+  </div></div></section>
+
+  <!-- Media -->
+  <section data-page="media"><div class="sec pg"><div class="wrap">
+   <div class="pagehead"><h1>Media Hub &amp; Informasi</h1><p>Bahan bacaan, tontonan, dan dengaran untuk memperkuat moderasi beragama.</p></div>
+   <div class="row" id="mediaTabs" style="margin-bottom:20px"></div><div class="grid g3" id="mediaList"></div>
+  </div></div></section>
+
+  <!-- Kontak -->
+  <section data-page="kontak"><div class="sec"><div class="wrap" style="max-width:720px">
+   <div class="pagehead"><h1>Kontak</h1></div>
+   <div class="card"><p>Kanal resmi instansi akan dicantumkan oleh administrator sistem. Untuk kejadian yang membahayakan keselamatan, hubungi layanan darurat setempat terlebih dahulu.</p></div>
+  </div></div></section>
+
+  <!-- Login -->
+  <section data-page="masuk"><div class="login"><div class="card">
+   <div style="text-align:center"><span class="lg" role="img" aria-label="Logo BERSATU"></span><h2>Masuk ke BERSATU</h2><p class="muted sm">Khusus petugas dan pengguna terdaftar.</p></div>
+   <form id="loginForm" novalidate>
+    <div class="fld"><label for="lu">Username atau email</label><input id="lu" autocomplete="username"></div>
+    <div class="fld"><label for="lp">Password</label><div class="pw"><input id="lp" type="password" autocomplete="current-password"><button type="button" class="ib" id="pwt" aria-label="Tampilkan password"><svg class="ic"><use href="#i-eye"/></svg></button></div></div>
+    <p class="e sm" id="lerr" role="alert" style="color:var(--r);min-height:1.4em"></p>
+    <button class="btn navy" style="width:100%" id="lbtn" type="submit">Masuk</button>
+    <p class="sm muted" style="text-align:center;margin:16px 0 0">Lupa password? Hubungi administrator sistem Anda.</p>
+   </form>
+  </div></div></section>
+ </main>
+
+ <footer class="pf"><div class="wrap">
+  <div class="grid g4">
+   <div><div class="brand"><span class="lg badge" aria-hidden="true"></span><span>BERSATU</span></div><p class="sm">Merajut harmoni, menjaga kedamaian di beranda batas NKRI melalui portal EWS.</p></div>
+   <div><h4>Layanan</h4><button data-go="lapor">Lapor Dini</button><button data-go="status">Cek Status</button><button data-go="media">Media Hub</button></div>
+   <div><h4>Wilayah</h4><span class="sm">Tarakan, Bulungan, Malinau, Nunukan, dan Tana Tidung</span></div>
+   <div><h4>Informasi</h4><button data-go="tentang">Tentang &amp; Privasi</button><button data-go="kontak">Kontak resmi</button></div>
+  </div>
+  <p class="sm" style="margin:32px 0 0;opacity:.8">© Kalimantan Utara, BERSATU</p>
+  <p class="sm" style="margin:6px 0 0;opacity:.6">Foto: Wikimedia Commons (lisensi CC BY atau CC BY-SA). Nama pemotret tertera di halaman berkas masing-masing.</p>
+ </div></footer>
+</div>
+
+<!-- ===================== AREA PRIVAT ===================== -->
+<div id="priv" hidden>
+ <div class="app" id="app">
+  <aside class="side" id="side" aria-label="Menu utama">
+   <div class="brand"><span class="lg badge" aria-hidden="true"></span><span>BERSATU<small>EWS Kaltara</small></span></div>
+   <nav id="menu"></nav>
+  </aside>
+  <div>
+   <header class="top">
+    <button class="ib" id="sbtn" aria-label="Ciutkan atau buka menu samping"><svg class="ic"><use href="#i-menu"/></svg></button>
+    <form class="sr" id="gsearch" role="search"><svg class="ic"><use href="#i-search"/></svg><input aria-label="Cari ID atau judul laporan" placeholder="Cari ID atau judul laporan"></form>
+    <button class="ib" id="bellBtn" aria-label="Notifikasi" style="margin-left:auto"><svg class="ic"><use href="#i-bell"/></svg><span class="cnt" id="bellCnt" hidden>0</span></button>
+    <button class="me" id="meBtn" aria-label="Profil dan keluar" style="margin-left:0"><span class="av" id="av"></span><div><b id="meN"></b><small id="meR"></small></div></button>
+   </header>
+   <main class="view" id="view" tabindex="-1"></main>
+  </div>
+ </div>
+ <nav class="bn" id="bn" aria-label="Navigasi cepat"></nav>
+</div>
+
+<div id="modal" hidden></div>
+<div id="toasts" aria-live="polite"></div>
+<?!= include('JavaScript'); ?>
+</body>
+</html>

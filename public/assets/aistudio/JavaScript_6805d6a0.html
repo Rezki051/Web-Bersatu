@@ -1,0 +1,895 @@
+<script>
+(function(){
+'use strict';
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ic = (n, c = '') => `<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+
+const WIL = ['Kota Tarakan', 'Kabupaten Bulungan', 'Kabupaten Malinau', 'Kabupaten Nunukan', 'Kabupaten Tana Tidung'];
+const KAT = ['Kerukunan', 'Rumah Ibadah', 'Dialog Lintas Agama', 'Edukasi', 'Sosial', 'Lainnya'];
+const STAT = ['Baru', 'Diverifikasi', 'Didisposisi', 'Dalam Penanganan', 'Selesai'];
+const PUSAT = ['Super Admin Kanwil', 'Administrator Sistem'];
+
+const EWS = {
+  Hijau: ['AMAN', 'check', 'g'],
+  Kuning: ['WASPADA', 'warn', 'y'],
+  Merah: ['DARURAT', 'siren', 'r'],
+  '': ['BELUM DINILAI', 'dot', 'n']
+};
+
+const badge = e => {
+  const b = EWS[e] || EWS[''];
+  return `<span class="badge ${b[2]}">${ic(b[1])}${b[0]}</span>`;
+};
+
+const fmt = s => {
+  const d = new Date(s);
+  return isNaN(d) ? esc(s) : d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+};
+
+const countUp = el => {
+  const n = +el.dataset.n;
+  if (!n || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const t0 = performance.now();
+  const step = t => { const p = Math.min(1, (t - t0) / 700); el.textContent = Math.round(n * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+};
+
+const S = {
+  tok: null,
+  user: null,
+  page: 'beranda',
+  f: {},
+  lf: { f: {}, page: 1, sort: 'waktu', dir: 'desc' },
+  pf: {}
+};
+
+try { S.tok = sessionStorage.getItem('bt'); } catch(e){}
+const scopeW = () => PUSAT.includes(S.user.role) ? WIL : [S.user.wilayah];
+
+/* ================= API CALLS ================= */
+function api(fn, ...args) {
+  return new Promise((resolve, reject) => {
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res && res.error) {
+          if (res.code === 'SESSION' && S.user) {
+            clearSession();
+            toast('Sesi berakhir. Silakan masuk kembali.', 'err');
+            go('masuk');
+          }
+          reject(res);
+        } else {
+          resolve(res && res.data);
+        }
+      })
+      .withFailureHandler(err => {
+        const m = String((err && err.message) || '');
+        if (m.includes('SESSION|') && S.user) { clearSession(); toast('Sesi berakhir. Silakan masuk kembali.', 'err'); go('masuk'); }
+        const clean = m.replace(/^(Error:\s*)?(SESSION\|)?/, '');
+        reject({ error: clean && !/Exception|TypeError|ReferenceError/i.test(clean) ? clean : 'Koneksi bermasalah. Coba lagi nanti.' });
+      })
+      [fn](...args);
+  });
+}
+const P = (fn, ...args) => api(fn, S.tok, ...args);
+
+function clearSession() {
+  S.tok = null;
+  S.user = null;
+  try { sessionStorage.removeItem('bt'); } catch(e){}
+}
+
+/* ================= UI NOTIFICATIONS & MODALS ================= */
+function toast(msg, type) {
+  const t = document.createElement('div');
+  t.className = 'toast ' + (type || '');
+  t.innerHTML = `${ic(type === 'err' ? 'warn' : 'check')}<span>${esc(msg)}</span><button class="ib" aria-label="Tutup notifikasi" style="width:30px;height:30px;margin-left:auto">${ic('x')}</button>`;
+  $('button', t).onclick = () => t.remove();
+  $('#toasts').appendChild(t);
+  setTimeout(() => t.remove(), 7000);
+}
+
+function modal(html, cls = '') {
+  const m = $('#modal');
+  if (m.hidden) m._from = document.activeElement;
+  m.innerHTML = `<div class="mbox ${cls}" role="dialog" aria-modal="true">${html}</div>`;
+  m.hidden = false;
+  const f = $('input,select,textarea,button', m);
+  if (f) f.focus();
+  return m;
+}
+
+function closeModal() {
+  const m = $('#modal');
+  m.hidden = true;
+  m.innerHTML = '';
+  if (m._from && m._from.isConnected) m._from.focus();
+}
+$('#modal').addEventListener('mousedown', e => { if (e.target.id === 'modal') closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden) closeModal(); });
+
+function confirmDlg(t, msg, okBtn) {
+  return new Promise(res => {
+    modal(`<h3>${esc(t)}</h3><p class="muted" style="margin:12px 0 24px">${esc(msg)}</p><div class="row end"><button class="btn out" data-x>Batal</button><button class="btn navy" data-ok>${esc(okBtn)}</button></div>`);
+    $('#modal [data-x]').onclick = () => { closeModal(); res(false); };
+    $('#modal [data-ok]').onclick = () => { closeModal(); res(true); };
+  });
+}
+
+const skel = () => '<div class="sk b"></div><div class="sk"></div><div class="sk"></div>';
+const errState = (e, retry, host) => {
+  host.innerHTML = `<div class="card" style="text-align:center;padding:40px">${ic('warn')}<p style="margin:12px 0">${esc(e.error || 'Terjadi kesalahan sistem.')}</p><button class="btn navy sm" data-retry>Coba Lagi</button></div>`;
+  const b = $('[data-retry]', host);
+  if (b) b.onclick = retry;
+};
+
+/* ================= ROUTING ================= */
+const MENU = [
+  ['p-dashboard', 'Dashboard', 'home'],
+  ['p-lapor', 'Lapor Dini', 'plus'],
+  ['p-peta', 'Peta GIS', 'map'],
+  ['p-laporan', 'Daftar Laporan', 'list'],
+  ['p-notif', 'Notifikasi', 'bell'],
+  ['p-pengguna', 'Kelola Pengguna', 'user', PUSAT],
+  ['p-bantuan', 'Panduan EWS', 'help']
+];
+const VIEWS = {};
+
+function go(p, arg) {
+  const priv = p.startsWith('p-');
+  if (priv && !S.user) return go('masuk');
+  if (p === 'masuk' && S.user) return go('p-dashboard');
+
+  S.page = p;
+  $('#pub').hidden = priv;
+  $('#priv').hidden = !priv;
+  $('#pnav').classList.remove('open');
+
+  if (priv) {
+    $('#side').classList.remove('open');
+    drawMenu();
+    const v = $('#view');
+    v.innerHTML = skel();
+    (VIEWS[p] || VIEWS['p-dashboard'])(v, arg);
+  } else {
+    $$('#pub [data-page]').forEach(s => s.hidden = s.dataset.page !== p);
+    $$('#pnav button[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === p));
+    onPub(p);
+  }
+  window.scrollTo(0, 0);
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-go]');
+  if (b) {
+    e.preventDefault();
+    go(b.dataset.go, b.dataset.arg);
+  }
+});
+$('#burger').onclick = () => $('#pnav').classList.toggle('open');
+
+/* ================= PUBLIK AREA ================= */
+let mediaCache = null;
+function onPub(p) {
+  if (p === 'beranda') {
+    $('#wilCards').innerHTML = WIL.map(w => `
+      <div class="card">
+        <h3>${esc(w)}</h3>
+        <p class="muted sm" style="margin-top:6px">Pos Komando &amp; Pantauan Kerukunan EWS BERSATU Daerah.</p>
+      </div>`).join('');
+    loadMedia();
+  }
+  if (p === 'media') loadMedia();
+  if (p === 'lapor' && !$('#pubForm').dataset.on) {
+    $('#pubForm').dataset.on = '1';
+    formView($('#pubForm'), false);
+  }
+}
+
+async function loadMedia() {
+  const render = () => {
+    const h = $('#mediaHome'), l = $('#mediaList'), list = mediaCache || [];
+    const itemCard = m => `
+      <article class="card">
+        <span class="badge s">${esc(m.jenis)}</span>
+        <h3 style="margin:10px 0 6px">${esc(m.judul)}</h3>
+        <p class="muted sm">${esc(m.ringkasan)}</p>
+        <span class="sm muted" style="font-weight:600">${esc(m.kategori)} · ${esc(m.tanggal)}</span>
+      </article>`;
+
+    if (h) h.innerHTML = list.slice(0, 3).map(itemCard).join('');
+    if (l) {
+      const cur = S.mk || 'Semua';
+      const jns = ['Semua', 'Artikel', 'Video', 'Infografis'];
+      $('#mediaTabs').innerHTML = jns.map(j => `<button class="btn sm ${j === cur ? 'navy' : 'out'}" data-mk="${j}">${j}</button>`).join('');
+      const f = list.filter(m => cur === 'Semua' || m.jenis === cur);
+      l.innerHTML = f.length ? f.map(itemCard).join('') : '<p class="muted">Belum ada konten pada kategori ini.</p>';
+    }
+  };
+
+  if (mediaCache) return render();
+  try {
+    mediaCache = await api('apiMediaPublik');
+  } catch(e) {
+    mediaCache = [];
+  }
+  render();
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-mk]');
+  if (b) { S.mk = b.dataset.mk; loadMedia(); }
+});
+
+$('#quickForm').onsubmit = e => {
+  e.preventDefault();
+  $('#sid').value = $('#qid').value;
+  $('#stk').value = $('#qtk').value;
+  go('status');
+  if ($('#qid').value && $('#qtk').value) $('#statusForm').requestSubmit();
+};
+
+$('#statusForm').onsubmit = async e => {
+  e.preventDefault();
+  const o = $('#statusOut'), id = $('#sid').value.trim(), tk = $('#stk').value.trim();
+  if (!id || !tk) {
+    o.innerHTML = '<div class="card" style="border-left:4px solid var(--r)">Mohon isi ID Laporan dan Kode Pelacakan.</div>';
+    return;
+  }
+  o.innerHTML = skel();
+  try {
+    const r = await api('apiCheckStatus', id, tk);
+    const steps = ['Diterima', 'Verifikasi', 'Tindak Lanjut', 'Selesai'];
+    o.innerHTML = `
+      <div class="card">
+        <span class="over">${esc(r.id)}</span>
+        <h2 style="margin:8px 0">${esc(r.status)}</h2>
+        <p class="muted sm">Diterima sistem pada ${fmt(r.waktu)}</p>
+        <div style="display:flex;gap:6px;margin:20px 0">
+          ${steps.map((_, i) => `<div style="flex:1;height:8px;border-radius:99px;background:${i <= r.tahap ? 'var(--secondary)' : 'var(--bd)'}"></div>`).join('')}
+        </div>
+        <p class="sm muted">${steps.map((s, i) => i === r.tahap ? `<b>${s}</b>` : s).join(' &rarr; ')}</p>
+        <div class="card flat" style="background:var(--bg);margin-top:16px"><p style="margin:0">${esc(r.pesan)}</p></div>
+      </div>`;
+  } catch (err) {
+    o.innerHTML = `<div class="card" style="border-left:4px solid var(--r);color:var(--r)">${esc(err.error)}</div>`;
+  }
+};
+
+$('#pwt').onclick = () => {
+  const i = $('#lp');
+  i.type = i.type === 'password' ? 'text' : 'password';
+};
+
+$('#loginForm').onsubmit = async e => {
+  e.preventDefault();
+  const btn = $('#lbtn'), err = $('#lerr');
+  err.textContent = '';
+  btn.disabled = true;
+  btn.textContent = 'Memverifikasi…';
+  try {
+    const res = await api('apiLogin', $('#lu').value, $('#lp').value);
+    S.tok = res.tok;
+    S.user = res.user;
+    try { sessionStorage.setItem('bt', res.tok); } catch(x){}
+    $('#lp').value = '';
+    boot();
+    go('p-dashboard');
+  } catch (x) {
+    err.textContent = x.error || 'Gagal masuk.';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Masuk';
+  }
+};
+
+/* ================= FORM LAPOR (PUBLIK & INTERNAL) ================= */
+function formView(host, internal) {
+  const st = {
+    step: 1, err: {}, files: [],
+    d: { kategori: '', urgensi: 'Sedang', judul: '', deskripsi: '', kejadian: '', wilayah: '', kecamatan: '', desa: '', alamat: '', lat: '', lng: '', nama: '', kontak: '', setuju: false }
+  };
+
+  const lock = internal && !PUSAT.includes(S.user.role);
+  if (lock) st.d.wilayah = S.user.wilayah;
+
+  const steps = ['Fakta Laporan', 'Lokasi Wilayah', 'Lampiran Bukti', 'Konfirmasi'];
+
+  const F = (n, l, t, x = {}) => {
+    const val = esc(st.d[n]), er = st.err[n];
+    const inp = t === 'textarea' ? `<textarea id="f-${n}" name="${n}" rows="4" maxlength="1000">${val}</textarea>` :
+      t === 'select' ? `<select id="f-${n}" name="${n}" ${x.dis ? 'disabled' : ''}><option value="">Pilih…</option>${x.o.map(o => `<option ${o === st.d[n] ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` :
+      `<input id="f-${n}" name="${n}" type="${t}" value="${val}" ${x.a || ''}>`;
+    return `<div class="fld ${er ? 'bad' : ''} ${x.full ? 'full' : ''}"><label for="f-${n}">${l}</label>${inp}${x.h ? `<small>${x.h}</small>` : ''}${er ? `<small class="e">${esc(er)}</small>` : ''}</div>`;
+  };
+
+  const validate = s => {
+    const d = st.d, e = {};
+    if (s === 1) {
+      if (!d.kategori) e.kategori = 'Pilih kategori peristiwa.';
+      if (d.judul.trim().length < 5) e.judul = 'Judul minimal 5 karakter.';
+      if (d.deskripsi.trim().length < 10) e.deskripsi = 'Uraikan kronologi secara jelas (min. 10 karakter).';
+      if (!d.kejadian) e.kejadian = 'Isi tanggal & waktu kejadian.';
+    }
+    if (s === 2) {
+      if (!d.wilayah) e.wilayah = 'Pilih Kabupaten/Kota.';
+    }
+    if (s === 4 && !internal) {
+      if (d.nama.trim().length < 2) e.nama = 'Nama pelapor wajib diisi.';
+      if (d.kontak.trim().length < 6) e.kontak = 'Kontak (HP/Email) diperlukan untuk verifikasi.';
+      if (!d.setuju) e.setuju = 'Anda harus menyetujui pernyataan kebenaran data.';
+    }
+    return e;
+  };
+
+  function draw() {
+    const d = st.d;
+    let b = '';
+    if (st.step === 1) {
+      b = `<div class="fgrid">
+        ${F('kategori', 'Kategori Persoalan', 'select', { o: KAT })}
+        ${F('urgensi', 'Tingkat Urgensi Menurut Pelapor', 'select', { o: ['Rendah', 'Sedang', 'Tinggi'] })}
+        ${F('judul', 'Judul Pengaduan', 'text', { full: 1, a: 'placeholder="Ringkasan singkat pokok kejadian"' })}
+        ${F('deskripsi', 'Kronologi Kejadian Faktual', 'textarea', { full: 1, h: 'Jelaskan fakta secara kronologis dan objektif.' })}
+        ${F('kejadian', 'Waktu & Tanggal Kejadian', 'datetime-local')}
+      </div>`;
+    } else if (st.step === 2) {
+      b = `<div class="fgrid">
+        ${F('wilayah', 'Kabupaten/Kota', 'select', { o: WIL, dis: lock })}
+        ${F('kecamatan', 'Kecamatan', 'text')}
+        ${F('desa', 'Desa / Kelurahan', 'text')}
+        ${F('alamat', 'Alamat Spesifik / Nama Rumah Ibadah', 'text', { full: 1 })}
+        ${F('lat', 'Latitude (Opsional)', 'text')}
+        ${F('lng', 'Longitude (Opsional)', 'text')}
+      </div>
+      <button type="button" class="btn out sm" data-geo>${ic('pin')} Ambil Posisi GPS Saat Ini</button>`;
+    } else if (st.step === 3) {
+      b = `
+        <p class="muted sm">Lampirkan bukti berupa foto lokasi, dokumen kesepakatan, atau surat pernyataan terkait (Maksimal 5 berkas, masing-masing hingga 10MB; Format: JPG, PNG, PDF).</p>
+        <div class="fld"><label for="f-file">Unggah Berkas</label><input id="f-file" type="file" multiple accept="image/jpeg,image/png,application/pdf"></div>
+        <ul class="files" style="list-style:none">${st.files.map((f, i) => `<li>${ic('file')} <span style="flex:1">${esc(f.name)} (${(f.size/1048576).toFixed(1)}MB)</span> <button type="button" class="ib" data-rm="${i}">${ic('x')}</button></li>`).join('')}</ul>`;
+    } else if (st.step === 4) {
+      b = `
+        <div class="card flat" style="background:var(--bg);margin-bottom:20px;line-height:1.8">
+          <p><strong>Kategori:</strong> ${esc(d.kategori)} (${esc(d.urgensi)})</p>
+          <p><strong>Judul:</strong> ${esc(d.judul)}</p>
+          <p><strong>Lokasi:</strong> ${esc([d.alamat, d.desa, d.kecamatan, d.wilayah].filter(Boolean).join(', '))}</p>
+          <p><strong>Lampiran:</strong> ${st.files.length} berkas disertakan</p>
+        </div>
+        ${internal ? '' : `
+          <div class="fgrid">
+            ${F('nama', 'Nama Lengkap Pelapor', 'text')}
+            ${F('kontak', 'Nomor WhatsApp / HP', 'text')}
+          </div>
+          <div class="chk"><input type="checkbox" id="f-setuju" name="setuju" ${d.setuju ? 'checked' : ''}><label for="f-setuju">Saya menyatakan bahwa data yang saya sampaikan adalah informasi yang sebenarnya untuk ditindaklanjuti secara damai oleh pihak berwenang.</label></div>
+          ${st.err.setuju ? `<p class="sm" style="color:var(--r);font-weight:600">${esc(st.err.setuju)}</p>` : ''}
+        `}`;
+    }
+
+    host.innerHTML = `
+      <ol class="stepper">${steps.map((n, i) => `<li class="${i+1 === st.step ? 'on' : i+1 < st.step ? 'ok' : ''}"><b>${i+1 < st.step ? '✓' : i+1}</b><span>${n}</span></li>`).join('')}</ol>
+      <div class="card"><h2>Langkah ${st.step}: ${steps[st.step - 1]}</h2><div style="margin-top:20px">${b}</div></div>
+      <div class="fnav">
+        <button type="button" class="btn out" data-back ${st.step === 1 ? 'disabled' : ''}>Kembali</button>
+        ${st.step < 4 ? '<button type="button" class="btn navy" data-next>Lanjutkan</button>' : '<button type="button" class="btn gold" data-send>Kirim Laporan Resmi</button>'}
+      </div>`;
+  }
+
+  host.oninput = e => { if (e.target.name) st.d[e.target.name] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; };
+  host.onchange = e => {
+    if (e.target.id === 'f-file') {
+      [...e.target.files].forEach(f => {
+        if (st.files.length < 5 && f.size <= 10485760) st.files.push(f);
+      });
+      draw();
+    }
+  };
+
+  host.onclick = async e => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+
+    if (btn.hasAttribute('data-next')) {
+      st.err = validate(st.step);
+      if (Object.keys(st.err).length) return draw();
+      st.step++;
+      draw();
+      window.scrollTo(0, 0);
+    } else if (btn.hasAttribute('data-back')) {
+      st.step--;
+      st.err = {};
+      draw();
+    } else if (btn.dataset.rm) {
+      st.files.splice(+btn.dataset.rm, 1);
+      draw();
+    } else if (btn.hasAttribute('data-geo')) {
+      if (!navigator.geolocation) return toast('Perangkat tidak mendukung GPS', 'err');
+      navigator.geolocation.getCurrentPosition(pos => {
+        st.d.lat = pos.coords.latitude.toFixed(6);
+        st.d.lng = pos.coords.longitude.toFixed(6);
+        draw();
+      }, () => toast('Gagal mengambil titik GPS', 'err'));
+    } else if (btn.hasAttribute('data-send')) {
+      st.err = validate(4);
+      if (Object.keys(st.err).length) return draw();
+
+      btn.disabled = true;
+      btn.textContent = 'Mengirim berkas…';
+      try {
+        const files = await Promise.all(st.files.map(f => new Promise(res => {
+          const r = new FileReader();
+          r.onload = () => res({ name: f.name, mime: f.type, b64: r.result.split(',')[1] });
+          r.readAsDataURL(f);
+        })));
+
+        const res = await api('apiSubmit', Object.assign({}, st.d, { files }), internal ? S.tok : null);
+        host.innerHTML = `
+          <div class="card" style="text-align:center;padding:40px 20px">
+            <div style="color:var(--g);margin-bottom:16px">${ic('check', 'ok-ic')}</div>
+            <h2>Laporan Berhasil Diterima</h2>
+            <p class="muted">Simpan ID Laporan dan Kode Pelacakan berikut untuk memantau status secara mandiri.</p>
+            <div style="max-width:400px;margin:24px auto">
+              <span class="sm muted">ID LAPORAN</span>
+              <div class="tokbox">${esc(res.id)}</div>
+              <span class="sm muted">KODE PELACAKAN</span>
+              <div class="tokbox">${esc(res.token)}</div>
+            </div>
+            <div class="row" style="justify-content:center;margin-top:20px">
+              ${internal ? '<button class="btn navy" data-go="p-laporan">Lihat Daftar Laporan</button>' : '<button class="btn gold" data-go="beranda">Selesai &amp; Kembali</button>'}
+            </div>
+          </div>`;
+      } catch (err) {
+        toast(err.error || 'Pengiriman gagal.', 'err');
+        btn.disabled = false;
+        btn.textContent = 'Kirim Laporan Resmi';
+      }
+    }
+  };
+
+  draw();
+}
+
+/* ================= INTERNAL DASHBOARD ================= */
+function boot() {
+  const u = S.user;
+  $('#av').textContent = (u.nama || '?')[0].toUpperCase();
+  $('#meN').textContent = u.nama;
+  $('#meR').textContent = `${u.role} (${PUSAT.includes(u.role) ? 'Kaltara' : u.wilayah})`;
+  drawMenu();
+  refreshBell();
+}
+
+function drawMenu() {
+  const allowed = MENU.filter(m => !m[3] || m[3].includes(S.user.role));
+  $('#menu').innerHTML = allowed.map(m => `
+    <button data-go="${m[0]}" class="${S.page === m[0] ? 'on' : ''}">
+      ${ic(m[2])}<span>${m[1]}</span>
+    </button>`).join('') + `<button id="outBtn" style="margin-top:auto">${ic('out')}<span>Keluar</span></button>`;
+
+  $('#bn').innerHTML = [
+    ['p-dashboard', 'Dashboard', 'home'],
+    ['p-peta', 'Peta GIS', 'map'],
+    ['p-lapor', 'Lapor', 'plus', 'fab'],
+    ['p-laporan', 'Laporan', 'list']
+  ].map(b => `<button data-go="${b[0]}" class="${b[3] || ''} ${S.page === b[0] ? 'on' : ''}">${ic(b[2])}<span>${b[1]}</span></button>`).join('') + `<button id="bnMe">${ic('user')}<span>Akun</span></button>`;
+}
+
+$('#sbtn').onclick = () => {
+  if (matchMedia('(max-width: 767px)').matches) $('#side').classList.toggle('open');
+  else $('#app').classList.toggle('mini');
+};
+
+async function refreshBell() {
+  try {
+    const res = await P('apiNotif');
+    const b = $('#bellCnt');
+    b.hidden = !res.baru;
+    b.textContent = res.baru;
+  } catch(e){}
+}
+$('#bellBtn').onclick = () => go('p-notif');
+$('#gsearch').onsubmit = e => {
+  e.preventDefault();
+  S.lf.f.q = $('#gsearch input').value.trim();
+  S.lf.page = 1;
+  go('p-laporan');
+};
+
+async function logout() {
+  try { await P('apiLogout'); } catch(e){}
+  clearSession();
+  go('beranda');
+  toast('Anda telah keluar.');
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#outBtn')) logout();
+  if (e.target.closest('#bnMe') || e.target.closest('#meBtn')) {
+    const u = S.user;
+    modal(`<h3>Profil Petugas</h3>
+      <p style="margin-top:14px"><strong>Nama:</strong> ${esc(u.nama)}</p>
+      <p><strong>Role:</strong> ${esc(u.role)}</p>
+      <p><strong>Instansi:</strong> ${esc(u.instansi || '-')}</p>
+      <p><strong>Wilayah Tugas:</strong> ${esc(u.wilayah)}</p>
+      <div class="row end" style="margin-top:24px"><button class="btn out" data-x>Tutup</button><button class="btn navy" data-out>Keluar</button></div>`);
+    $('#modal [data-x]').onclick = closeModal;
+    $('#modal [data-out]').onclick = () => { closeModal(); logout(); };
+  }
+});
+
+/* ================= VIEW: DASHBOARD ================= */
+VIEWS['p-dashboard'] = async function(v) {
+  v.innerHTML = `
+    <section class="row sp welcome">
+      <div><h1>Selamat Datang, ${esc(S.user.nama)}</h1>
+      <p>Dashboard Monitoring Deteksi Dini Kerukunan Umat Beragama Provinsi Kalimantan Utara.</p></div>
+      <button class="btn out sm" id="rf">Segarkan data</button>
+    </section>
+    <div id="dbody">${skel()}</div>`;
+
+  try {
+    const d = await P('apiDashboard', S.f);
+    const kp = (c, i, num, label) => `
+      <div class="card kpi ${c}">
+        <div class="feat-icon">${ic(i)}</div>
+        <div><b data-n="${num}">${num}</b><span>${label}</span></div>
+      </div>`;
+
+    $('#rf').onclick = () => VIEWS['p-dashboard'](v);
+    const k = d.kpi, tot = Math.max(1, k.total);
+    const seg = [['Aman', k.Hijau, 'var(--g)'], ['Waspada', k.Kuning, '#D9930D'], ['Darurat', k.Merah, 'var(--r)'], ['Belum dinilai', k.belum, '#B8BCC8']];
+    let acc = 0;
+    const cg = k.total ? seg.map(s => { const a = acc / tot * 100; acc += s[1]; return `${s[2]} ${a}% ${acc / tot * 100}%`; }).join(',') : 'var(--sand) 0 100%';
+    $('#dbody').innerHTML = `
+      <p class="updated">Diperbarui ${fmt(d.updated)}</p>
+      <div class="grid g4" style="margin-bottom:20px">
+        ${kp('s', 'list', d.kpi.total, 'Total Laporan')}
+        ${kp('g', 'check', d.kpi.Hijau, 'Status Aman')}
+        ${kp('y', 'warn', d.kpi.Kuning, 'Status Waspada')}
+        ${kp('r', 'siren', d.kpi.Merah, 'Status Darurat')}
+      </div>
+      <div class="dash2">
+        <div class="card"><h3>Sebaran status EWS</h3>
+          <div class="donut" role="img" aria-label="Sebaran status EWS" style="background:conic-gradient(${cg})"><span><b data-n="${k.total}">${k.total}</b>laporan</span></div>
+          <ul class="lgd">${seg.map(s => `<li><i style="background:${s[2]}"></i>${s[0]}<b>${s[1]}</b></li>`).join('')}</ul>
+        </div>
+        <div class="card"><h3>Distribusi per wilayah</h3>
+          <div style="margin-top:12px">${Object.entries(d.wil).map(([w, v2]) => `<div class="wb"><span>${esc(w)}</span><div class="stk"><i class="g" style="flex:${v2.Hijau || 0}"></i><i class="y" style="flex:${v2.Kuning || 0}"></i><i class="r" style="flex:${v2.Merah || 0}"></i><i class="n" style="flex:${v2.total - (v2.Hijau || 0) - (v2.Kuning || 0) - (v2.Merah || 0)}"></i></div><b>${v2.total}</b></div>`).join('') || '<p class="muted">Belum ada data.</p>'}</div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:20px"><h3>Kategori persoalan</h3>
+        <div class="cols2" style="margin-top:12px">${Object.entries(d.kat).map(([kn, c]) => `<div class="bar"><span>${esc(kn)}</span><i><u style="width:${(c / tot) * 100}%"></u></i><b>${c}</b></div>`).join('')}</div>
+      </div>
+      <div class="card">
+        <div class="row sp" style="margin-bottom:16px">
+          <h3>Laporan Terbaru Masuk</h3>
+          <button class="btn out sm" data-go="p-laporan">Buka Seluruh Data</button>
+        </div>
+        ${rtable(d.terbaru)}
+      </div>`;
+    $$('[data-n]').forEach(countUp);
+  } catch (err) {
+    errState(err, () => VIEWS['p-dashboard'](v), $('#dbody'));
+  }
+};
+
+/* ================= VIEW: LAPOR INTERNAL ================= */
+VIEWS['p-lapor'] = function(v) {
+  v.innerHTML = '<h1 style="margin-bottom:20px">Input Laporan Deteksi Dini</h1><div style="max-width:860px" id="iform"></div>';
+  formView($('#iform'), true);
+};
+
+/* ================= VIEW: DAFTAR LAPORAN ================= */
+function rtable(rows) {
+  if (!rows || !rows.length) return '<p class="muted" style="text-align:center;padding:24px">Belum ada catatan laporan.</p>';
+  return `
+    <div class="tw"><table class="rs">
+      <thead><tr>
+        <th>ID Laporan</th><th>Judul Persoalan</th><th>Wilayah</th><th>Kategori</th><th>EWS</th><th>Status</th><th>Tanggal</th><th>Tindakan</th>
+      </tr></thead>
+      <tbody>
+        ${rows.map(r => `
+          <tr>
+            <td class="id" data-l="ID">${esc(r.id)}</td>
+            <td data-l="Judul">${esc(r.judul)}</td>
+            <td data-l="Wilayah">${esc(r.wilayah)}</td>
+            <td data-l="Kategori">${esc(r.kategori)}</td>
+            <td data-l="EWS">${badge(r.ews)}</td>
+            <td data-l="Status"><span class="badge s">${esc(r.status)}</span></td>
+            <td data-l="Waktu">${fmt(r.waktu)}</td>
+            <td><button class="btn out sm" data-go="p-detail" data-arg="${esc(r.id)}">Detail</button></td>
+          </tr>`).join('')}
+      </tbody>
+    </table></div>`;
+}
+
+VIEWS['p-laporan'] = async function(v) {
+  v.innerHTML = `
+    <h1 style="margin-bottom:20px">Daftar Pengaduan Masuk</h1>
+    <div class="card" id="lbody">${skel()}</div>`;
+
+  try {
+    const res = await P('apiReports', S.lf.f, S.lf.page, 15, S.lf.sort, S.lf.dir);
+    const pages = Math.max(1, Math.ceil(res.total / res.size));
+    const q = S.lf.f.q ? ` · pencarian “${esc(S.lf.f.q)}”` : '';
+    $('#lbody').innerHTML = rtable(res.rows) + `<div class="row sp pager"><span class="sm muted">${res.total} laporan · hal. ${res.page}/${pages}${q}</span><span class="row"><button class="btn out sm" data-pg="-1" ${res.page < 2 ? 'disabled' : ''}>Sebelumnya</button><button class="btn out sm" data-pg="1" ${res.page >= pages ? 'disabled' : ''}>Berikutnya</button></span></div>`;
+    $('#lbody').onclick = e => {
+      const b = e.target.closest('[data-pg]');
+      if (b) { S.lf.page += +b.dataset.pg; VIEWS['p-laporan'](v); }
+    };
+  } catch (err) {
+    errState(err, () => VIEWS['p-laporan'](v), $('#lbody'));
+  }
+};
+
+/* ================= VIEW: DETAIL & UPDATE ================= */
+VIEWS['p-detail'] = async function(v, id) {
+  v.innerHTML = skel();
+  try {
+    const d = await P('apiDetail', id);
+    v.innerHTML = `
+      <div class="row sp" style="margin-bottom:20px">
+        <button class="btn out sm" data-go="p-laporan">&larr; Kembali ke Daftar</button>
+        <button class="btn out sm" onclick="window.print()">Cetak Berkas</button>
+      </div>
+      <div class="grid g2" style="grid-template-columns:1.8fr 1.2fr;align-items:start">
+        <div class="grid">
+          <div class="card">
+            <span class="over">${esc(d.id)}</span>
+            <h2 style="margin:8px 0">${esc(d.judul)}</h2>
+            <div class="row" style="margin:12px 0">${badge(d.ews)} <span class="badge s">${esc(d.status)}</span> <span class="sm muted">Dilaporkan pada ${fmt(d.waktu)}</span></div>
+            <dl style="line-height:2;margin-top:16px">
+              <dt class="muted sm">Kategori &amp; Urgensi</dt><dd><b>${esc(d.kategori)} / ${esc(d.urgensi)}</b></dd>
+              <dt class="muted sm">Lokasi Kejadian</dt><dd>${esc([d.alamat, d.desa, d.kecamatan, d.wilayah].filter(Boolean).join(', '))}</dd>
+              <dt class="muted sm">Kronologi Peristiwa</dt><dd style="white-space:pre-wrap;background:var(--bg);padding:14px;border-radius:12px">${esc(d.deskripsi)}</dd>
+              <dt class="muted sm">Identitas Pelapor (Rahasia/Privat)</dt><dd>${esc(d.pelapor)} (${esc(d.kontak)})</dd>
+            </dl>
+          </div>
+          <div class="card">
+            <h3>Riwayat Penanganan &amp; Catatan Mediasi</h3>
+            <ul style="list-style:none;padding-left:14px;border-left:2px solid var(--bd);margin-top:16px">
+              ${d.timeline.map(t => `<li style="margin-bottom:14px;position:relative"><b style="display:block">${esc(t.ke)} ${t.ews ? badge(t.ews) : ''}</b><small class="muted">${fmt(t.waktu)} oleh ${esc(t.oleh)}</small><p style="margin:4px 0 0">${esc(t.catatan)}</p></li>`).join('')}
+            </ul>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Pembaruan Status EWS</h3>
+          <form id="uf" style="margin-top:16px" novalidate>
+            <div class="fld"><label for="u-st">Status Penanganan</label>
+              <select id="u-st">${STAT.map(s => `<option ${s === d.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
+            </div>
+            <div class="fld"><label for="u-ews">Penilaian Kerawanan (EWS)</label>
+              <select id="u-ews">
+                <option value="">Belum Ditentukan</option>
+                <option value="Hijau" ${d.ews === 'Hijau' ? 'selected' : ''}>AMAN (Hijau)</option>
+                <option value="Kuning" ${d.ews === 'Kuning' ? 'selected' : ''}>WASPADA (Kuning)</option>
+                <option value="Merah" ${d.ews === 'Merah' ? 'selected' : ''}>DARURAT (Merah)</option>
+              </select>
+            </div>
+            <div class="fld"><label for="u-pj">Disposisi / Petugas Pendamping</label><input id="u-pj" value="${esc(d.pj || '')}"></div>
+            <div class="fld"><label for="u-ps">Pesan Untuk Pelapor (Muncul di Cek Status)</label><textarea id="u-ps" rows="3">${esc(d.pesan || '')}</textarea></div>
+            <div class="fld"><label for="u-ct">Catatan Perkembangan Internal</label><textarea id="u-ct" rows="3" placeholder="Tuliskan hasil koordinasi atau dialog"></textarea></div>
+            <button class="btn navy" type="submit" style="width:100%">Simpan Hasil Evaluasi</button>
+          </form>
+        </div>
+      </div>`;
+
+    $('#uf').onsubmit = async ev => {
+      ev.preventDefault();
+      try {
+        await P('apiUpdate', id, {
+          status: $('#u-st').value,
+          ews: $('#u-ews').value,
+          pj: $('#u-pj').value,
+          pesan: $('#u-ps').value,
+          catatan: $('#u-ct').value
+        });
+        toast('Perubahan status berhasil disimpan.');
+        VIEWS['p-detail'](v, id);
+      } catch (err) {
+        toast(err.error || 'Gagal menyimpan.', 'err');
+      }
+    };
+  } catch (err) {
+    errState(err, () => VIEWS['p-detail'](v, id), v);
+  }
+};
+
+/* ================= VIEW: PETA GIS ================= */
+let leafletPromise = null;
+function loadLeaflet() {
+  if (window.L) return Promise.resolve();
+  if (leafletPromise) return leafletPromise;
+  leafletPromise = new Promise((res, rej) => {
+    const lCss = document.createElement('link');
+    lCss.rel = 'stylesheet';
+    lCss.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+    document.head.appendChild(lCss);
+
+    const lScript = document.createElement('script');
+    lScript.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+    lScript.onload = res;
+    lScript.onerror = rej;
+    document.head.appendChild(lScript);
+  });
+  return leafletPromise;
+}
+
+VIEWS['p-peta'] = async function(v) {
+  v.innerHTML = `
+    <h1 style="margin-bottom:20px">Pemetaan Spasial EWS Kaltara</h1>
+    <div class="mapw">
+      <div class="card">
+        <h3>Filter Lokasi</h3>
+        <p class="muted sm" style="margin-top:6px">Menampilkan titik kejadian dengan koordinat presisi.</p>
+        <div style="margin-top:20px">
+          ${badge('Hijau')}<br><br>${badge('Kuning')}<br><br>${badge('Merah')}
+        </div>
+      </div>
+      <div><div id="map" class="map"></div></div>
+    </div>`;
+
+  try {
+    await loadLeaflet();
+    const map = L.map('map').setView([3.3, 116.6], 8);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+
+    const d = await P('apiMap', S.pf);
+    const bounds = [];
+    d.pts.forEach(p => {
+      const b = EWS[p.ews] || EWS[''];
+      const m = L.marker([p.lat, p.lng], {
+        icon: L.divIcon({
+          className: '',
+          html: `<div class="mk ${b[2]}">${ic(b[1])} ${b[0]}</div>`
+        })
+      }).addTo(map);
+
+      m.bindPopup(`<b>${esc(p.id)}</b><br>${esc(p.judul)}<br>${esc(p.wilayah)}<br><a href="#" data-pop="${esc(p.id)}">Buka Rincian</a>`);
+      bounds.push([p.lat, p.lng]);
+    });
+
+    if (bounds.length) map.fitBounds(bounds, { padding: [40, 40] });
+    setTimeout(() => map.invalidateSize(), 300);
+  } catch (err) {
+    toast('Gagal memuat peta spasial.', 'err');
+  }
+};
+
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-pop]');
+  if (a) {
+    e.preventDefault();
+    go('p-detail', a.dataset.pop);
+  }
+});
+
+/* ================= VIEW: NOTIFIKASI ================= */
+VIEWS['p-notif'] = async function(v) {
+  v.innerHTML = '<h1 style="margin-bottom:20px">Notifikasi Masuk</h1><div class="card" id="nbody">' + skel() + '</div>';
+  try {
+    const res = await P('apiNotif');
+    $('#nbody').innerHTML = res.items.length ? res.items.map(i => `
+      <div class="row sp" style="padding:14px 0;border-bottom:1px solid var(--bd)">
+        <div>
+          <b>${esc(i.teks)}</b><br>
+          <small class="muted">${fmt(i.waktu)}</small>
+        </div>
+        <button class="btn out sm" data-go="p-detail" data-arg="${esc(i.id)}">Periksa</button>
+      </div>`).join('') : '<p class="muted">Belum ada notifikasi baru.</p>';
+  } catch (err) {
+    errState(err, () => VIEWS['p-notif'](v), $('#nbody'));
+  }
+};
+
+/* ================= VIEW: KELOLA PENGGUNA ================= */
+VIEWS['p-pengguna'] = async function(v) {
+  v.innerHTML = `
+    <div class="row sp" style="margin-bottom:20px">
+      <h1>Manajemen Petugas EWS</h1>
+      <button class="btn gold sm" id="addU">${ic('plus')} Tambah Petugas</button>
+    </div>
+    <div class="card" id="ubody">${skel()}</div>`;
+
+  try {
+    const users = await P('apiUsers');
+    $('#ubody').innerHTML = `
+      <div class="tw"><table class="rs">
+        <thead><tr><th>Nama</th><th>Username</th><th>Role</th><th>Wilayah</th><th>Status</th><th>Aksi</th></tr></thead>
+        <tbody>
+          ${users.map(u => `
+            <tr>
+              <td data-l="Nama"><b>${esc(u.nama)}</b><br><small class="muted">${esc(u.instansi || '-')}</small></td>
+              <td data-l="User">${esc(u.un)}</td>
+              <td data-l="Role">${esc(u.role)}</td>
+              <td data-l="Wilayah">${esc(u.wilayah)}</td>
+              <td data-l="Status"><span class="badge ${u.aktif === 'Ya' ? 'g' : 'n'}">${u.aktif === 'Ya' ? 'Aktif' : 'Nonaktif'}</span></td>
+              <td><button class="btn out sm" data-tg="${esc(u.un)}">${u.aktif === 'Ya' ? 'Nonaktifkan' : 'Aktifkan'}</button></td>
+            </tr>`).join('')}
+        </tbody>
+      </table></div>`;
+
+    $('#addU').onclick = () => {
+      modal(`
+        <h3>Tambah Petugas Baru</h3>
+        <form id="nuf" style="margin-top:16px" novalidate>
+          <div class="fld"><label>Username / NIP</label><input id="nu-un" required></div>
+          <div class="fld"><label>Nama Lengkap</label><input id="nu-nm" required></div>
+          <div class="fld"><label>Peran / Role</label>
+            <select id="nu-rl">
+              <option>Admin Kabupaten/Kota</option>
+              <option>Penyuluh Agama</option>
+              <option>Tokoh Agama/FKUB</option>
+              <option>Super Admin Kanwil</option>
+            </select>
+          </div>
+          <div class="fld"><label>Instansi</label><input id="nu-in" placeholder="Kemenag / FKUB…"></div>
+          <div class="fld"><label>Wilayah Penugasan</label>
+            <select id="nu-wl">${WIL.map(w => `<option>${w}</option>`).join('')}</select>
+          </div>
+          <div class="row end" style="margin-top:20px"><button type="button" class="btn out" data-x>Batal</button><button class="btn navy" type="submit">Daftarkan</button></div>
+        </form>`);
+      $('#modal [data-x]').onclick = closeModal;
+      $('#nuf').onsubmit = async ev => {
+        ev.preventDefault();
+        try {
+          const res = await P('apiSaveUser', {
+            un: $('#nu-un').value, nama: $('#nu-nm').value,
+            role: $('#nu-rl').value, instansi: $('#nu-in').value, wilayah: $('#nu-wl').value
+          });
+          closeModal();
+          if (res.temp) {
+            modal(`<h3>Petugas Berhasil Dibuat</h3><p class="muted">Salin dan berikan kata sandi awal berikut kepada petugas bersangkutan:</p><div class="tokbox">${esc(res.temp)}</div><div class="row end"><button class="btn navy" data-x>Tutup</button></div>`);
+            $('#modal [data-x]').onclick = closeModal;
+          }
+          VIEWS['p-pengguna'](v);
+        } catch(err){ toast(err.error, 'err'); }
+      };
+    };
+
+    v.onclick = async ev => {
+      const tg = ev.target.closest('[data-tg]');
+      if (tg && await confirmDlg('Ubah Akses Akun?', 'Status keaktifan login petugas akan diperbarui.', 'Konfirmasi')) {
+        await P('apiToggleUser', tg.dataset.tg);
+        VIEWS['p-pengguna'](v);
+      }
+    };
+  } catch (err) {
+    errState(err, () => VIEWS['p-pengguna'](v), $('#ubody'));
+  }
+};
+
+/* ================= VIEW: BANTUAN ================= */
+VIEWS['p-bantuan'] = function(v) {
+  v.innerHTML = `
+    <h1 style="margin-bottom:20px">Panduan Operasional EWS BERSATU</h1>
+    <div class="card" style="max-width:840px;line-height:1.8">
+      <h3>Indikator Status EWS</h3>
+      <p style="margin:8px 0 16px">${badge('Hijau')} Situasi kondusif, terdapat riak kecil yang telah diselesaikan di tingkat RT/Kelurahan.<br>${badge('Kuning')} Terdapat gesekan atau perdebatan izin rumah ibadah yang memerlukan mediasi Kemenag/FKUB.<br>${badge('Merah')} Potensi konflik terbuka yang memerlukan kehadiran pimpinan daerah dan kepolisian.</p>
+      <h3>Kerahasiaan Data Warga</h3>
+      <p>Data pelapor umum dilindungi oleh UU Perlindungan Data Pribadi dan hanya boleh diakses petugas berwenang untuk validasi kebenaran kejadian di lapangan.</p>
+    </div>`;
+};
+
+/* ================= INISIALISASI AWAL ================= */
+(async function init() {
+  if (S.tok) {
+    try {
+      S.user = await P('apiMe');
+      boot();
+      go('p-dashboard');
+      return;
+    } catch(e) {
+      clearSession();
+    }
+  }
+  go('beranda');
+})();
+
+})();
+</script>

@@ -1,0 +1,6 @@
+{
+  "name": "BERSATU — Portal EWS Kerukunan Umat Beragama Kaltara",
+  "description": "Portal Early Warning System (EWS) kerukunan umat beragama Kalimantan Utara: lapor dini, pantau status laporan, dan akses media moderasi beragama.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
